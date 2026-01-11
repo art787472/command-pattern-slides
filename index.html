@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Command Pattern Presentation</title>
+</head>
+
+<body>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h2>命令模式迭代演進</h2>
+        <p>從路邊攤到燒烤店的架構進化</p>
+      </section>
+
+      <!-- Version 1 -->
+      <section>
+        <section>
+          <h3>第一版：緊耦合設計</h3>
+          <h4>（路邊攤模式）</h4>
+          <p class="fragment fade-in">客人（請求者）直接對著攤主（行為實現者）下指令。</p>
+          <ul style="font-size: 0.8em;">
+            <li class="fragment"><strong>程式結構：</strong>用戶端直接呼叫 <code>Barbecuer.BakeMutton()</code></li>
+            <li class="fragment"><strong>存在問題：</strong>
+              <ul>
+                <li>緊耦合、極為僵化</li>
+              </ul>
+            </li>
+            <li class="fragment"><strong>面臨痛點：</strong>
+              <ul>
+                <li>難以記錄日誌</li>
+                <li>無法排隊、不支援撤銷</li>
+              </ul>
+            </li>
+          </ul>
+          <br />
+          <small class="fragment" style="color:#42affa;">⬇️ 向下查看程式碼</small>
+        </section>
+        <section>
+          <h3>V1 程式碼：路邊攤</h3>
+          <pre><code class="cn" data-trim data-line-numbers="1-4|6-15">
+public class Barbecuer {
+    public void BakeMutton() { Console.WriteLine("烤羊肉串！"); }
+    public void BakeChickenWing() { Console.WriteLine("烤雞翅！"); }
+}
+
+static void Main(string[] args) {
+    Barbecuer boy = new Barbecuer();
+
+    // 客人直接對著廚師喊話
+    boy.BakeMutton(); 
+    boy.BakeMutton();
+    boy.BakeChickenWing();
+    
+    Console.Read();
+}
+            </code></pre>
+          <p><strong>問題：</strong>請求者 (Main) 與實現者 (Barbecuer) 緊耦合。</p>
+        </section>
+      </section>
+
+      <!-- Version 2 -->
+      <section>
+        <section>
+          <h3>第二版：初步鬆耦合</h3>
+          <h4>（引進服務生與命令物件）</h4>
+          <p>引進了「服務生」（Invoker）和「命令物件」（Command）。</p>
+          <ul style="font-size: 0.8em;">
+            <li class="fragment"><strong>程式結構：</strong>Waiter 執行 <code>Command</code> 物件</li>
+
+            <li class="fragment"><strong>遺留問題：</strong>
+              <ul>
+                <li>「點一個做一個」 (缺乏佇列)</li>
+                <li>驗證邏輯錯置</li>
+                <li>沒有記錄功能</li>
+                <li>沒有取消功能</li>
+              </ul>
+            </li>
+          </ul>
+          <br />
+          <small class="fragment" style="color:#42affa;">⬇️ 向下查看程式碼</small>
+        </section>
+        <section>
+          <h3>V2 程式碼：命令物件</h3>
+          <pre><code class="cs" data-trim data-line-numbers="2-6|9-12|15-23">
+// 抽象命令
+public abstract class Command {
+    protected Barbecuer receiver;
+    public Command(Barbecuer receiver) { this.receiver = receiver; }
+    public abstract void ExcuteCommand();
+}
+
+// 具體命令：烤羊肉
+class BakeMuttonCommand : Command {
+    public BakeMuttonCommand(Barbecuer receiver) : base(receiver) { }
+    public override void ExcuteCommand() { receiver.BakeMutton(); }
+}
+
+// 服務生 (Invoker)
+public class Waiter {
+    private Command command;
+    public void SetOrder(Command command) {
+        this.command = command;
+    }
+    public void Notify() {
+        command.ExcuteCommand();
+    }
+}
+            </code></pre>
+        </section>
+        <section>
+          <h3>V2 程式碼：客戶端 (Main)</h3>
+          <pre><code class="cs" data-trim data-line-numbers>
+static void Main(string[] args) {
+    // 開店前的準備
+    Barbecuer boy = new Barbecuer();
+    Command bakeMuttonCommand1 = new BakeMuttonCommand(boy);
+    Command bakeChickenWingCommand1 = new BakeChickenWingCommand(boy);
+    Waiter girl = new Waiter();
+
+    // 點餐並由服務生通知廚師
+    girl.SetOrder(bakeMuttonCommand1);
+    girl.Notify(); // 點一個做一個
+
+    girl.SetOrder(bakeChickenWingCommand1);
+    girl.Notify(); // 點一個做一個
+
+    Console.Read();
+}
+          </code></pre>
+        </section>
+      </section>
+
+      <!-- Version 3 -->
+      <section>
+        <section>
+          <h3>第三版：成熟的命令模式</h3>
+          <h4>（燒烤店模式）</h4>
+          <p>服務生擁有了完整的訂單管理能力。</p>
+          <ul style="font-size: 0.7em;">
+            <li><strong>支援命令佇列</strong>：一次性通知 (List)</li>
+            <li><strong>拒絕請求</strong>：檢查庫存</li>
+            <li><strong>支援撤銷 (Undo)</strong>：<code>CancelOrder</code></li>
+            <li><strong>記錄日誌</strong></li>
+          </ul>
+          <br />
+          <small class="fragment" style="color:#42affa;">⬇️ 向下查看程式碼</small>
+        </section>
+        <section>
+          <h3>V3 程式碼：訂單佇列 & 拒絕</h3>
+          <pre><code class="cs" data-trim data-line-numbers="2-3|5-12|15-18|21-25">
+public class Waiter {
+    private IList&lt;Command&gt; orders = new List&lt;Command&gt;();
+
+    // 增加訂單 (含業務檢查)
+    public void SetOrder(Command command) {
+        if (command.ToString() == "BakeChickenWingCommand") {
+            Console.WriteLine("服務生：雞翅沒有了，請點別的。");
+        } else {
+            orders.Add(command);
+            Console.WriteLine("增加訂單：" + DateTime.Now.ToString());
+        }
+    }
+
+    // 取消訂單 (Undo)
+    public void CancelOrder(Command command) {
+        orders.Remove(command);
+        Console.WriteLine("取消訂單：" + DateTime.Now.ToString());
+    }
+
+    // 一次性通知執行
+    public void Notify() {
+        foreach (Command cmd in orders) {
+            cmd.ExcuteCommand();
+        }
+    }
+}
+            </code></pre>
+        </section>
+        <section>
+          <h3>V3 程式碼：客戶端 (Main)</h3>
+          <pre><code class="cs" data-trim data-line-numbers="1-7|10-13|16-18">
+static void Main(string[] args) {
+    // 1. 初始化接收者與要求者
+    Barbecuer boy = new Barbecuer();
+    Command bakeMuttonCommand1 = new BakeMuttonCommand(boy);
+    Command bakeMuttonCommand2 = new BakeMuttonCommand(boy);
+    Command bakeChickenWingCommand1 = new BakeChickenWingCommand(boy);
+    Waiter girl = new Waiter();
+
+    // 2. 客人點菜：命令被存入佇列，而非立即執行
+    girl.SetOrder(bakeMuttonCommand1);
+    girl.SetOrder(bakeMuttonCommand2);
+    girl.SetOrder(bakeChickenWingCommand1); // 可能被拒絕
+
+    // 3. 點菜完畢，服務生一次通知廚師執行
+    girl.Notify();
+
+    Console.Read();
+}
+          </code></pre>
+        </section>
+      </section>
+
+      <!-- Summary & Refactoring -->
+      <section>
+        <section>
+          <h3>命令模式：總結</h3>
+          <ol style="font-size: 0.8em;">
+            <li class="fragment"><strong>設計命令佇列</strong>：請求可以以佇列方式處理</li>
+            <li class="fragment"><strong>記錄日誌</strong>：便於追蹤系統行為與事後審核</li>
+            <li class="fragment"><strong>允許否決請求</strong>：接收方可拒絕(服務生根據庫存拒絕點餐要求)</li>
+            <li class="fragment"><strong>支援 Undo/Redo</strong></li>
+            <li class="fragment"><strong>高擴充性</strong>：由於加進新的具體命令類別不會影響到其他的類別，因此增加新的命令非常容易
+            </li>
+          </ol>
+
+        </section>
+        <section>
+          <h3>核心概念：解耦</h3>
+          <blockquote class="fragment"
+            style="font-size: 1.5em; border-left: 10px solid #42affa; padding-left: 20px; background: rgba(255,255,255,0.05);">
+            「請求一個操作的物件」<br />與<br />「知道如何執行一個操作的物件」<br />完全分割開（解耦）
+          </blockquote>
+        </section>
+
+        <section>
+          <h3>不要基於猜測而設計</h3>
+          <div style="text-align: left; font-size: 0.85em;">
+            <p class="fragment">1. <strong>不要基於猜測而設計</strong>：敏捷開發原則告訴我們，不要為程式碼加上基於猜測、實際卻不需要的功能。</p>
+            <p class="fragment">2. <strong>非必要不實作</strong>：如果系統並不清楚是否真的需要取消/恢復（Undo/Redo）或記錄日誌等功能，就不應該急著實作命令模式。</p>
+            <p class="fragment">3. <strong>透過「重構」引入模式</strong>：只有當系統真正需要上述功能，且原本的程式碼結構變得僵化、難以維護時，透過重構將其轉化為命令模式才有意義。
+
+            </p>
+          </div>
+        </section>
+      </section>
+
+
+
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+
+</html>
